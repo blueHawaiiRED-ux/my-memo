@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>メモ送信</title>
+<style>
+  body { font-family: sans-serif; padding: 20px; text-align: center; }
+  input { width: 85%; max-width: 400px; padding: 12px; font-size: 16px; margin-bottom: 10px; }
+  button { padding: 12px 24px; font-size: 16px; cursor: pointer; }
+  #status { margin-top: 15px; font-weight: bold; }
+</style>
+</head>
+<body>
+  <h2>PCのメモ帳に送信</h2>
+  <input type="password" id="tokenInput" placeholder="初回のみトークン(ghp_...)を入力">
+  <br>
+  <input type="text" id="textInput" placeholder="ここに文字を入力...">
+  <br>
+  <button onclick="sendText()">送信する</button>
+  <p id="status"></p>
+
+  <script>
+    // ★ここだけあなたのGitHubユーザー名に書き換える
+    const USER = "あなたのGitHubユーザー名";
+    const REPO = "my-memo";
+
+    window.onload = () => {
+      const saved = localStorage.getItem("gh_memo_token");
+      if (saved) document.getElementById("tokenInput").value = saved;
+    };
+
+    async function sendText() {
+      const token = document.getElementById("tokenInput").value.trim();
+      const text = document.getElementById("textInput").value;
+      const status = document.getElementById("status");
+      if (!token || !text) {
+        status.innerText = "トークンと文字の両方を入力してください";
+        return;
+      }
+      localStorage.setItem("gh_memo_token", token);
+      status.innerText = "送信中...";
+
+      const url = `https://github.com{USER}/${REPO}/contents/memo.txt`;
+      try {
+        const res = await fetch(url, { headers: { Authorization: `token ${token}` } });
+        const data = await res.json();
+        const content = btoa(unescape(encodeURIComponent(text)));
+
+        const updateRes = await fetch(url, {
+          method: "PUT",
+          headers: {
+            Authorization: `token ${token}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: "update memo",
+            content: content,
+            sha: data.sha
+          })
+        });
+
+        if (updateRes.ok) {
+          status.innerText = "送信完了！PCに保存されます";
+          document.getElementById("textInput").value = "";
+        } else {
+          status.innerText = "エラー：ユーザー名かトークンを確認してください";
+        }
+      } catch (e) {
+        status.innerText = "通信エラーが発生しました";
+      }
+    }
+  </script>
+</body>
+</html>
