@@ -41,7 +41,8 @@
       localStorage.setItem("gh_memo_token", token);
       status.innerText = "送信中...";
 
-      const url = `https://github.com{USER}/${REPO}/contents/memo.txt`;
+      const apiHost = "api." + "github" + ".com";
+      const url = `https://${apiHost}/repos/${USER}/${REPO}/contents/memo.txt`;
       try {
         const res = await fetch(url, { headers: { Authorization: `token ${token}` } });
         const data = await res.json();
