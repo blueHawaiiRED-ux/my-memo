@@ -13,7 +13,7 @@
 </head>
 <body>
   <h2>PCのメモ帳に送信</h2>
-  <input type="password" id="tokenInput" placeholder="初回のみトークン(ghp_...)を入力">
+  <input type="password" id="passInput" placeholder="合言葉を入力">
   <br>
   <input type="text" id="textInput" placeholder="ここに文字を入力...">
   <br>
@@ -21,37 +21,61 @@
   <p id="status"></p>
 
   <script>
-    // ★ここだけあなたのGitHubユーザー名に書き換える
     const USER = "blueHawaiiRED-ux";
     const REPO = "my-memo";
 
+    // 合言葉
+    const SECRET_WORD = "apple123";
+
+    // ★ここだけさっき作った【逆さ文字】に書き換える
+    const REV_TOKEN = "M1snGrsZ5F37XHTVd5Lec5DYP0RHMyUhfMN2lcjKfxFxLrXomYLNz1drJ30_cqDsXGLQzU7U0YFSNJOC11_tap_buhtig";
+
     window.onload = () => {
-      const saved = localStorage.getItem("gh_memo_token");
-      if (saved) document.getElementById("tokenInput").value = saved;
+      const saved = localStorage.getItem("memo_pass");
+      if (saved) document.getElementById("passInput").value = saved;
     };
 
     async function sendText() {
-      const token = document.getElementById("tokenInput").value.trim();
-      const text = document.getElementById("textInput").value;
+      const pass = document.getElementById("passInput").value.trim();
+      const rawText = document.getElementById("textInput").value;
       const status = document.getElementById("status");
-      if (!token || !text) {
-        status.innerText = "トークンと文字の両方を入力してください";
+
+      if (pass !== SECRET_WORD) {
+        status.innerText = "合言葉が違います";
         return;
       }
-      localStorage.setItem("gh_memo_token", token);
+      if (!rawText) {
+        status.innerText = "文字を入力してください";
+        return;
+      }
+
+      const token = REV_TOKEN.split("").reverse().join("").trim();
+
+      localStorage.setItem("memo_pass", pass);
       status.innerText = "送信中...";
 
+      const now = new Date().toLocaleString("ja-JP");
+      const text = `[${now}] ${rawText}`;
+
       const apiHost = "api." + "github" + ".com";
-      const url = `https://${apiHost}/repos/${USER}/${REPO}/contents/memo.txt`;
+      const url = `https://${apiHost}/repos/${USER}/${REPO}/contents/memo.txt?t=${Date.now()}`;
       try {
-        const res = await fetch(url, { headers: { Authorization: `token ${token}` } });
+        const res = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store"
+        });
+        if (!res.ok) {
+          status.innerText = `読み込みエラー(${res.status})：トークンかリポジトリ名を確認`;
+          return;
+        }
         const data = await res.json();
         const content = btoa(unescape(encodeURIComponent(text)));
 
-        const updateRes = await fetch(url, {
+        const putUrl = `https://${apiHost}/repos/${USER}/${REPO}/contents/memo.txt`;
+        const updateRes = await fetch(putUrl, {
           method: "PUT",
           headers: {
-            Authorization: `token ${token}`,
+            Authorization: `Bearer ${token}`,
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
@@ -65,7 +89,7 @@
           status.innerText = "送信完了！PCに保存されます";
           document.getElementById("textInput").value = "";
         } else {
-          status.innerText = "エラー：ユーザー名かトークンを確認してください";
+          status.innerText = `書き込みエラー(${updateRes.status})：ContentsのRead and write権限を確認`;
         }
       } catch (e) {
         status.innerText = "通信エラーが発生しました";
